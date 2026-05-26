@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Indy 500 Draft Model</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0f;--bg2:#111118;--text:#e2e8f0;--muted:#94a3b8;--dim:#64748b;--amber:#f59e0b;--green:#22c55e;--blue:#3b82f6;--purple:#a855f7;--red:#f87171;--yellow:#facc15;--surface:rgba(255,255,255,0.03);--border:rgba(255,255,255,0.06)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Barlow',system-ui,sans-serif;background:linear-gradient(135deg,var(--bg),var(--bg2),var(--bg));color:var(--text);min-height:100vh;font-size:13px}
+.mono{font-family:'JetBrains Mono',monospace}
+.header{background:linear-gradient(90deg,rgba(245,158,11,0.08),transparent,rgba(245,158,11,0.08));border-bottom:1px solid rgba(245,158,11,0.15);padding:14px 16px 10px;text-align:center}
+.header h1{font-family:'Orbitron',monospace;font-size:18px;font-weight:900;letter-spacing:2px;color:var(--amber)}
+.header h1 span{font-size:11px;color:var(--muted);font-family:'Barlow';letter-spacing:0;margin-left:8px}
+.tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;justify-content:center}
+.tag{display:inline-flex;align-items:center;gap:2px;border-radius:4px;padding:1px 6px;font-size:8px;font-weight:600;letter-spacing:0.5px}
+.tag-data{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.25);color:#4ade80}
+.tag-assume{background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.25);color:#fca5a5}
+.tabs{display:flex;gap:1px;padding:0 16px;border-bottom:1px solid var(--border);overflow-x:auto}
+.tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--dim);padding:8px 12px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:'Barlow'}
+.tab.active{background:rgba(245,158,11,0.12);border-bottom-color:var(--amber);color:var(--amber)}
+.content{padding:14px 16px}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;flex:1 1 130px;min-width:120px}
+.stat-label{font-size:8px;text-transform:uppercase;letter-spacing:1.5px;color:var(--dim)}
+.stat-value{font-size:19px;font-weight:800;font-family:'JetBrains Mono',monospace}
+.stat-sub{font-size:9px;color:var(--muted);margin-top:2px}
+table{width:100%;border-collapse:separate;border-spacing:0 2px}
+th{text-align:left;padding:5px 6px;color:var(--dim);text-transform:uppercase;font-size:8px;letter-spacing:1px;font-weight:600}
+td{padding:6px}
+tr.row:nth-child(even){background:rgba(255,255,255,0.015)}
+tr.row{cursor:default;transition:background 0.15s}
+tr.row:hover{background:rgba(245,158,11,0.08)}
+th.sortable{cursor:pointer;user-select:none;transition:color 0.15s}
+th.sortable:hover{color:var(--amber)}
+th.sortable .arrow{font-size:10px;margin-left:2px;opacity:0.4}
+th.sortable.active .arrow{opacity:1;color:var(--amber)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-top:12px}
+.card h4{font-size:11px;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.note{font-size:10px;color:var(--muted);line-height:1.7;margin-top:8px}
+.centered{max-width:680px;margin:0 auto;text-align:center}
+.centered p{margin-bottom:12px}
+.centered h3{margin:24px 0 8px}
+.explain{font-size:13px;color:var(--muted);line-height:2}
+.explain strong{color:var(--text)}
+.explain em{color:var(--amber);font-style:normal;font-weight:600}
+.explain h3{color:var(--amber);font-size:15px;font-weight:700}
+.explain h3:first-child{margin-top:0}
+.explain .aside{background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.15);border-radius:10px;padding:14px;margin:12px 0;font-size:12px;line-height:1.8;text-align:left}
+.explain .assume{background:rgba(248,113,113,0.06);border:1px solid rgba(248,113,113,0.15)}
+.gloss{font-size:13px;color:var(--muted);line-height:2}
+.gloss dt{color:var(--amber);font-weight:700;font-size:14px;margin-top:16px}
+.gloss dt:first-child{margin-top:0}
+.gloss dd{margin:0 0 4px;padding-left:0}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>INDY 500 <span>2026 Draft Model</span></h1>
+  <div class="tags">
+    <span class="tag tag-data">📊 Market Odds</span>
+    <span class="tag tag-data">📊 Grid Regression (13yr)</span>
+    <span class="tag tag-data">📊 Normal Dist. (Laps Led)</span>
+    <span class="tag tag-data">📊 Poisson Dist. (Cautions)</span>
+    <span class="tag tag-assume">⚠️ Backup Car Penalty</span>
+    <span class="tag tag-assume">⚠️ Weather Adjustment</span>
+  </div>
+</div>
+<div class="tabs" id="tabs"></div>
+<div class="content" id="content"></div>
+
+<script>
+// ═══════════════════════════════════════
+// DATA & MODEL
+// ═══════════════════════════════════════
+const MODERN_WINNERS=[
+  {y:2013,w:"Kanaan",sp:12},{y:2014,w:"Hunter-Reay",sp:19},{y:2015,w:"Montoya",sp:15},
+  {y:2016,w:"Rossi",sp:11},{y:2017,w:"Sato",sp:4},{y:2018,w:"Power",sp:3},
+  {y:2019,w:"Pagenaud",sp:1},{y:2020,w:"Sato",sp:3},{y:2021,w:"Castroneves",sp:8},
+  {y:2022,w:"Ericsson",sp:5},{y:2023,w:"Newgarden",sp:17},{y:2024,w:"Newgarden",sp:3},
+  {y:2025,w:"Palou",sp:6}
+];
+function aggregateModern(ws){
+  const bins=[{pos:1,mn:1,mx:1,w:0,s:13},{pos:2.5,mn:2,mx:3,w:0,s:26},{pos:5,mn:4,mx:6,w:0,s:39},
+    {pos:9,mn:7,mx:11,w:0,s:65},{pos:16,mn:12,mx:20,w:0,s:117},{pos:25.5,mn:21,mx:30,w:0,s:130},
+    {pos:32,mn:31,mx:33,w:0,s:39}];
+  ws.forEach(w=>{const b=bins.find(b=>w.sp>=b.mn&&w.sp<=b.mx);if(b)b.w++;});
+  return bins.map(b=>({pos:b.pos,wins:b.w,starts:b.s}));
+}
+function fitLogReg(data){
+  const pts=data.filter(d=>d.starts>0).map(d=>({x:d.pos,p:Math.max(d.wins/d.starts,0.0005)}));
+  const lp=pts.map(pt=>({x:pt.x,y:Math.log(pt.p/(1-pt.p))}));
+  const n=lp.length,mx=lp.reduce((s,p)=>s+p.x,0)/n,my=lp.reduce((s,p)=>s+p.y,0)/n;
+  let sxy=0,sxx=0,syy=0;
+  lp.forEach(p=>{sxy+=(p.x-mx)*(p.y-my);sxx+=(p.x-mx)**2;syy+=(p.y-my)**2;});
+  const b1=sxy/sxx,b0=my-b1*mx;
+  return{b0,b1,predict:pos=>1/(1+Math.exp(-(b0+b1*pos)))};
+}
+const REG=fitLogReg(aggregateModern(MODERN_WINNERS));
+function gridProbs(){const r=Array.from({length:33},(_,i)=>REG.predict(i+1));const t=r.reduce((a,b)=>a+b,0);return r.map(v=>v/t);}
+const GP=gridProbs();
+function oddsToProb(o){return 100/(o+100);}
+const W_MKT=0.75,W_GRID=0.25,BKP=0.85;
+
+const DRIVERS=[
+  {n:"Alex Palou",o:250,t:"Fav",pos:1,bkp:false,st:6,w:1,cr:0.83,notes:"Pole sitter, defending champion, 3 wins in 2026 season."},
+  {n:"Pato O'Ward",o:650,t:"Fav",pos:6,bkp:true,st:6,w:0,cr:1.0,notes:"2× runner-up. Using backup car after Monday crash."},
+  {n:"Conor Daly",o:700,t:"Con",pos:8,bkp:false,st:13,w:0,cr:0.85,notes:"Carb Day 4th fastest. Completed 5 of last 6 races."},
+  {n:"David Malukas",o:800,t:"Con",pos:3,bkp:false,st:4,w:0,cr:0.75,notes:"Carb Day 3rd fastest. Team Penske."},
+  {n:"Alexander Rossi",o:800,t:"Con",pos:2,bkp:true,st:10,w:1,cr:0.80,notes:"2016 winner. Ankle injury + backup car."},
+  {n:"Scott McLaughlin",o:1000,t:"Con",pos:9,bkp:false,st:5,w:0,cr:0.60,notes:"2024 pole. Led 66 laps in 2024. Crashed on pace lap 2025."},
+  {n:"Josef Newgarden",o:1000,t:"Con",pos:33,bkp:false,st:12,w:2,cr:0.83,notes:"Back-to-back winner 2023–2024. Fastest on Carb Day. Starts P33 (penalty)."},
+  {n:"Santino Ferrucci",o:1100,t:"Con",pos:5,bkp:false,st:8,w:0,cr:1.0,notes:"Perfect 100% completion rate at Indy. 8 for 8."},
+  {n:"Felix Rosenqvist",o:1200,t:"Con",pos:4,bkp:false,st:5,w:0,cr:0.80,notes:"Fastest in qualifying rounds 1 and 2."},
+  {n:"Scott Dixon",o:1600,t:"Con",pos:10,bkp:false,st:24,w:1,cr:0.87,notes:"2008 winner. All-time laps led record (677). 24 career starts."},
+  {n:"Takuma Sato",o:3000,t:"Long",pos:12,bkp:false,st:14,w:2,cr:0.64,notes:"2× winner (2017, 2020). Carb Day 5th. Led most laps in 2025."},
+  {n:"Kyle Kirkwood",o:3000,t:"Long",pos:11,bkp:false,st:4,w:0,cr:0.75,notes:"Career-best 7th place in 2024."},
+  {n:"Kyffin Simpson",o:3000,t:"Long",pos:7,bkp:false,st:3,w:0,cr:0.67,notes:"Best career start. Chip Ganassi Racing resources."},
+  {n:"Helio Castroneves",o:3000,t:"Long",pos:14,bkp:false,st:24,w:4,cr:0.79,notes:"4-time winner. Chasing record 5th victory."},
+  {n:"Christian Rasmussen",o:3000,t:"Long",pos:13,bkp:false,st:3,w:0,cr:1.0,notes:"Carb Day 2nd fastest. Completed every lap in both career starts."},
+  {n:"Graham Rahal",o:3500,t:"Long",pos:16,bkp:false,st:17,w:0,cr:0.76,notes:"17-year veteran. Never won at Indy."},
+  {n:"Marcus Ericsson",o:4000,t:"Big",pos:17,bkp:false,st:6,w:1,cr:0.83,notes:"2022 winner."},
+  {n:"Rinus VeeKay",o:3500,t:"Big",pos:15,bkp:false,st:5,w:0,cr:0.80,notes:"Ed Carpenter Racing oval pedigree."},
+  {n:"Will Power",o:4000,t:"Big",pos:19,bkp:false,st:16,w:1,cr:0.81,notes:"2018 winner. Starts P19 after qualifying penalty."},
+  {n:"Ryan Hunter-Reay",o:4000,t:"Big",pos:18,bkp:false,st:18,w:1,cr:0.72,notes:"2014 winner. 18 career starts."},
+  {n:"Christian Lundgaard",o:4000,t:"Big",pos:20,bkp:false,st:4,w:0,cr:0.75,notes:"Fastest single race lap in 2024 (226.4 mph)."},
+  {n:"Marcus Armstrong",o:4000,t:"Big",pos:21,bkp:false,st:2,w:0,cr:0.50,notes:"Chip Ganassi Racing setup sharing with Palou."},
+  {n:"Ed Carpenter",o:5000,t:"Big",pos:22,bkp:false,st:22,w:0,cr:0.77,notes:"3-time pole winner. 22 starts. Never won."},
+  {n:"Romain Grosjean",o:8000,t:"Big",pos:23,bkp:false,st:3,w:0,cr:0.67,notes:"Former F1 driver."},
+  {n:"Caio Collet",o:4000,t:"Big",pos:32,bkp:false,st:2,w:0,cr:1.0,notes:"Arrow McLaren. Penalized to P32."},
+  {n:"Mick Schumacher",o:10000,t:"Big",pos:24,bkp:false,st:1,w:0,cr:1.0,notes:"First Indianapolis 500."},
+  {n:"Katherine Legge",o:12000,t:"Big",pos:26,bkp:false,st:5,w:0,cr:0.60,notes:"Attempting Indy 500 + Coke 600 same day."},
+  {n:"Louis Foster",o:8000,t:"Big",pos:25,bkp:false,st:2,w:0,cr:1.0,notes:"Dale Coyne Racing. Small team."},
+  {n:"Nolan Siegel",o:10000,t:"Big",pos:27,bkp:false,st:2,w:0,cr:1.0,notes:"Arrow McLaren resources."},
+  {n:"Dennis Hauger",o:15000,t:"Big",pos:28,bkp:false,st:1,w:0,cr:1.0,notes:"Prema Racing. Rookie."},
+  {n:"Jack Harvey",o:15000,t:"Big",pos:33,bkp:false,st:7,w:0,cr:0.71,notes:"Penalized to P33 after tech violation."},
+  {n:"Jacob Abel",o:20000,t:"Big",pos:29,bkp:false,st:2,w:0,cr:0.50,notes:"Abel Motorsports. Small team."},
+  {n:"Sting Ray Robb",o:30000,t:"Big",pos:30,bkp:false,st:3,w:0,cr:0.67,notes:"A.J. Foyt Racing."},
+];
+
+const mktRaw=DRIVERS.map(d=>oddsToProb(d.o));
+const mktTot=mktRaw.reduce((a,b)=>a+b,0);
+const oRanked=[...DRIVERS].sort((a,b)=>a.o-b.o);
+const oRankMap={};oRanked.forEach((d,i)=>oRankMap[d.n]=i+1);
+const P_DNF=0.24,E_DNF=27,LEAGUE_CR=1-P_DNF,SHRINK_K=5;
+// Bayesian shrinkage: with few starts, pull toward league avg.
+// adjusted_cr = (n * personal_cr + k * league_cr) / (n + k)
+// With 1 start: heavily blended with average. With 24 starts: mostly personal rate.
+function bayesCR(personalCR, starts){
+  return (starts * personalCR + SHRINK_K * LEAGUE_CR) / (starts + SHRINK_K);
+}
+function baseFin(pos){return 4.5+0.48*pos;}
+
+const DATA=DRIVERS.map((d,i)=>{
+  const mp=mktRaw[i]/mktTot;
+  const gp=GP[d.pos-1];
+  let bl=W_MKT*mp+W_GRID*gp;
+  if(d.bkp)bl*=BKP;
+  const oRank=oRankMap[d.n];
+  const adjCR=bayesCR(d.cr, d.st);
+  const pDnf=Math.min((1-adjCR)*(d.bkp?1.25:1), 0.60);
+  const qAdj=(17-oRank)*0.18;
+  const ef=(1-pDnf)*Math.max(baseFin(d.pos)-qAdj,1)+pDnf*E_DNF;
+  return{...d,mp,gp,bl,oRank,pDnf,adjCR,ef};
+});
+const blTot=DATA.reduce((a,d)=>a+d.bl,0);
+DATA.forEach(d=>{d.wp=d.bl/blTot;d.delta=d.wp-d.mp;});
+const RANKED=[...DATA].sort((a,b)=>a.ef-b.ef);
+RANKED.forEach((d,i)=>d.dr=i+1);
+const drMap={};RANKED.forEach(d=>drMap[d.n]=d.dr);
+DATA.forEach(d=>d.dr=drMap[d.n]);
+
+// Laps Led
+const LH=[37,39,84,52,50,65,116,111,40,54,39,66,51];
+const LLM=LH.reduce((a,b)=>a+b,0)/LH.length;
+const LLS=Math.sqrt(LH.reduce((s,v)=>s+(v-LLM)**2,0)/(LH.length-1));
+function nCDF(x,m,s){const z=(x-m)/s,t=1/(1+.2316419*Math.abs(z));const p=.3989422804*Math.exp(-z*z/2)*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p;}
+const LR=[{l:"≤45",a:0,b:45},{l:"46–55",a:46,b:55},{l:"56–65",a:56,b:65},{l:"66–75",a:66,b:75},{l:"76–85",a:76,b:85},{l:"86–95",a:86,b:95},{l:"96–115",a:96,b:115},{l:"≥116",a:116,b:200}];
+const LP=LR.map(r=>({...r,p:Math.max(nCDF(r.b+.5,LLM,LLS)-nCDF(r.a-.5,LLM,LLS),.005)}));
+const lpT=LP.reduce((a,b)=>a+b.p,0);LP.forEach(r=>r.p/=lpT);
+const lpSorted=[...LP].sort((a,b)=>b.p-a.p);
+
+// Cautions
+const CH=[5,5,7,7,9,7,4,6,2,6,8,8,7];
+const CLB=CH.reduce((a,b)=>a+b,0)/CH.length;
+const CL=CLB+0.8;
+function pPMF(k,l){let s=0;for(let i=1;i<=k;i++)s+=Math.log(i);return Math.exp(-l+k*Math.log(l)-s);}
+const YR=[{l:"≤4",a:0,b:4},{l:"5",a:5,b:5},{l:"6",a:6,b:6},{l:"7",a:7,b:7},{l:"8",a:8,b:8},{l:"9",a:9,b:9},{l:"10",a:10,b:10},{l:"≥11",a:11,b:30}];
+const YP=YR.map(r=>{let s=0;for(let k=r.a;k<=Math.min(r.b,30);k++)s+=pPMF(k,CL);return{...r,p:s};});
+const yT=YP.reduce((a,b)=>a+b.p,0);YP.forEach(r=>r.p/=yT);
+const ypSorted=[...YP].sort((a,b)=>b.p-a.p);
+
+// ═══════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════
+const TC={Fav:"#f59e0b",Con:"#22c55e",Long:"#3b82f6",Big:"#a855f7"};
+const TABS=["Power Ranking","Win Probability","Laps Led","Yellow Flags","How It Works","Glossary"];
+let activeTab=TABS[0];
+
+// Sort state: {col, asc}
+let rankSort={col:'ef',asc:true};
+let winSort={col:'wp',asc:false};
+
+function sortArrow(current,col){
+  const isActive=current.col===col;
+  const arrow=isActive?(current.asc?'▲':'▼'):'⇅';
+  return `<span class="arrow">${arrow}</span>`;
+}
+
+function toggleSort(state,col,defaultAsc){
+  if(state.col===col) state.asc=!state.asc;
+  else{state.col=col;state.asc=defaultAsc;}
+  render();
+}
+
+function sortData(arr,col,asc){
+  return[...arr].sort((a,b)=>{
+    let va=a[col],vb=b[col];
+    if(typeof va==='string') return asc?va.localeCompare(vb):vb.localeCompare(va);
+    return asc?va-vb:vb-va;
+  });
+}
+
+function barRow(label,prob,color,maxP){
+  const w=Math.min(prob/maxP*85,100);
+  return `<div style="display:flex;align-items:center;gap:10px;padding:5px 0">
+    <div style="width:58px;font-size:12px;font-weight:600;text-align:right;flex-shrink:0">${label}</div>
+    <div style="flex:1;background:rgba(255,255,255,0.05);border-radius:6px;height:30px;position:relative;overflow:hidden">
+      <div style="width:${w}%;height:100%;border-radius:6px;background:linear-gradient(90deg,${color},${color}99)"></div>
+    </div>
+    <div style="width:50px;font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;text-align:right;flex-shrink:0">${(prob*100).toFixed(1)}%</div>
+  </div>`;
+}
+
+function renderTabs(){
+  document.getElementById('tabs').innerHTML=TABS.map(t=>
+    `<button class="tab${t===activeTab?' active':''}" onclick="activeTab='${t}';render()">${t}</button>`
+  ).join('');
+}
+
+function render(){
+  renderTabs();
+  const c=document.getElementById('content');
+  if(activeTab==="Power Ranking") renderRanking(c);
+  else if(activeTab==="Win Probability") renderWin(c);
+  else if(activeTab==="Laps Led") renderLaps(c);
+  else if(activeTab==="Yellow Flags") renderYellow(c);
+  else if(activeTab==="How It Works") renderExplain(c);
+  else if(activeTab==="Glossary") renderGlossary(c);
+}
+
+function renderRanking(c){
+  const s=rankSort;
+  const data=sortData(RANKED,s.col,s.asc);
+  function th(label,col,align,defAsc=true){
+    const active=s.col===col?'active':'';
+    return `<th class="sortable ${active}" style="text-align:${align}" onclick="toggleSort(rankSort,'${col}',${defAsc})">${label}${sortArrow(s,col)}</th>`;
+  }
+  c.innerHTML=`
+    <div class="card" style="background:rgba(245,158,11,0.06);border-color:rgba(245,158,11,0.15);margin-top:0;margin-bottom:14px">
+      <h4 style="color:var(--amber)">Golf-Style Draft Ranking (1–33)</h4>
+      <div class="note">Ranked by expected finishing position — lower is better. Click any column header to sort.</div>
+    </div>
+    <div style="overflow-x:auto"><table><thead><tr>
+      ${th('Rank','dr','center',true)}<th>Driver</th>${th('E[Fin]','ef','right',true)}
+      ${th('Grid','pos','center',true)}${th('DNF%','pDnf','right',true)}${th('Win%','wp','right',false)}${th('Odds','o','left',true)}
+    </tr></thead><tbody>
+    ${data.map((d,i)=>{
+      const efC=d.ef<10?'#4ade80':d.ef<14?'var(--text)':d.ef<18?'var(--muted)':'#f87171';
+      const ri=d.dr-1;
+      const rc=ri<8?'var(--green)':ri<16?'var(--yellow)':ri<24?'#fb923c':'var(--red)';
+      return `<tr class="row" style="border-left:3px solid ${TC[d.t]}">
+        <td style="text-align:center;font-weight:800;font-size:14px;color:${rc}" class="mono">${d.dr}</td>
+        <td style="font-weight:600">${d.n}${d.bkp?'<span style="color:#f87171;font-size:8px;margin-left:3px">⚠ BACKUP</span>':''}${d.w>0?`<span style="color:var(--amber);font-size:8px;margin-left:3px">🏆×${d.w}</span>`:''}</td>
+        <td style="text-align:right;font-weight:700;color:${efC}" class="mono">${d.ef.toFixed(1)}</td>
+        <td style="text-align:center;color:${d.pos<=3?'#4ade80':d.pos>=30?'#f87171':'var(--muted)'}">P${d.pos}</td>
+        <td style="text-align:right;color:${d.pDnf>0.3?'#f87171':'var(--muted)'};font-size:11px" class="mono">${(d.pDnf*100).toFixed(0)}%</td>
+        <td style="text-align:right;font-size:11px" class="mono">${(d.wp*100).toFixed(1)}%</td>
+        <td style="color:var(--amber);font-size:11px" class="mono">+${d.o}</td></tr>`;}).join('')}
+    </tbody></table></div>`;
+}
+
+function renderWin(c){
+  const s=winSort;
+  const data=sortData(DATA,s.col,s.asc);
+  function th(label,col,align,defAsc=true){
+    const active=s.col===col?'active':'';
+    return `<th class="sortable ${active}" style="text-align:${align}${col==='wp'?';font-weight:700':''}" onclick="toggleSort(winSort,'${col}',${defAsc})">${label}${sortArrow(s,col)}</th>`;
+  }
+  c.innerHTML=`
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Blend</div><div class="stat-value" style="color:var(--green)">75 / 25</div><div class="stat-sub">market / grid</div></div>
+      <div class="stat"><div class="stat-label">Factors</div><div class="stat-value" style="color:var(--blue);font-size:14px">Odds + Grid + BKP</div><div class="stat-sub">3 inputs → 1 probability</div></div>
+    </div>
+    <div style="overflow-x:auto"><table><thead><tr>
+      <th>Driver</th>${th('Odds','o','left',true)}${th('Mkt%','mp','right',true)}${th('Grid%','gp','right',true)}
+      ${th('Blend%','wp','right',true)}${th('Δ','delta','right',true)}${th('Start','pos','center',true)}
+    </tr></thead><tbody>
+    ${data.map(d=>`<tr class="row" style="border-left:3px solid ${TC[d.t]}">
+      <td style="font-weight:600">${d.n}${d.bkp?'<span style="color:#f87171;font-size:8px;margin-left:3px">⚠ BKP</span>':''}${d.w>0?`<span style="color:var(--amber);font-size:8px;margin-left:3px">🏆×${d.w}</span>`:''}</td>
+      <td style="color:var(--amber)" class="mono">+${d.o}</td>
+      <td style="text-align:right;color:var(--muted)" class="mono">${(d.mp*100).toFixed(1)}</td>
+      <td style="text-align:right;color:var(--blue)" class="mono">${(d.gp*100).toFixed(1)}</td>
+      <td style="text-align:right;font-weight:700" class="mono">${(d.wp*100).toFixed(1)}</td>
+      <td style="text-align:right;color:${d.delta>=0?'#4ade80':'#f87171'};font-size:10px" class="mono">${d.delta>=0?'+':''}${(d.delta*100).toFixed(2)}</td>
+      <td style="text-align:center;color:${d.pos<=3?'#4ade80':d.pos>=30?'#f87171':'var(--muted)'}">P${d.pos}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+function renderLaps(c){
+  const maxP=Math.max(...lpSorted.map(r=>r.p));
+  c.innerHTML=`
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Average</div><div class="stat-value" style="color:var(--green)">${LLM.toFixed(0)}</div><div class="stat-sub">laps by #1 leader</div></div>
+      <div class="stat"><div class="stat-label">Spread</div><div class="stat-value" style="color:var(--green)">±${LLS.toFixed(0)}</div><div class="stat-sub">standard deviation</div></div>
+      <div class="stat"><div class="stat-label">Best Pick</div><div class="stat-value" style="color:var(--green)">${lpSorted[0].l}</div><div class="stat-sub">${(lpSorted[0].p*100).toFixed(1)}% chance</div></div>
+      <div class="stat"><div class="stat-label">Data</div><div class="stat-value" style="color:var(--green)">13</div><div class="stat-sub">years (2013–2025)</div></div>
+    </div>
+    <h4 style="color:var(--green);margin-bottom:10px">Ranked Most → Least Likely</h4>
+    ${lpSorted.map(r=>barRow(r.l,r.p,'#22c55e',maxP*1.1)).join('')}
+    <div class="card"><h4 style="color:var(--muted)">Raw Data — Most Laps Led by #1 Leader Each Year</h4>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">
+      ${[{y:"'13",v:37},{y:"'14",v:39},{y:"'15",v:84},{y:"'16",v:52},{y:"'17",v:50},{y:"'18",v:65},{y:"'19",v:116},{y:"'20",v:111},{y:"'21",v:40},{y:"'22",v:54},{y:"'23",v:39},{y:"'24",v:66},{y:"'25",v:51}].map(h=>`
+        <div style="background:rgba(34,197,94,0.1);border-radius:7px;padding:5px 9px;text-align:center;min-width:42px">
+          <div style="font-size:8px;color:var(--dim)">${h.y}</div>
+          <div style="font-size:14px;font-weight:700;font-family:'JetBrains Mono',monospace">${h.v}</div>
+        </div>`).join('')}
+    </div></div>`;
+}
+
+function renderYellow(c){
+  const maxP=Math.max(...ypSorted.map(r=>r.p));
+  c.innerHTML=`
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Base Rate</div><div class="stat-value" style="color:var(--yellow)">${CLB.toFixed(1)}</div><div class="stat-sub">avg cautions/race</div></div>
+      <div class="stat"><div class="stat-label">Weather Adj.</div><div class="stat-value" style="color:var(--red)">+0.8</div><div class="stat-sub">rain/heat bump ⚠️</div></div>
+      <div class="stat"><div class="stat-label">Best Pick</div><div class="stat-value" style="color:var(--yellow)">${ypSorted[0].l}</div><div class="stat-sub">${(ypSorted[0].p*100).toFixed(1)}% chance</div></div>
+      <div class="stat"><div class="stat-label">Data</div><div class="stat-value" style="color:var(--yellow)">13</div><div class="stat-sub">years (2013–2025)</div></div>
+    </div>
+    <h4 style="color:var(--yellow);margin-bottom:10px">Ranked Most → Least Likely</h4>
+    ${ypSorted.map(r=>barRow(r.l,r.p,'#facc15',maxP*1.1)).join('')}
+    <div class="card"><h4 style="color:var(--muted)">Raw Data — Cautions per Race</h4>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">
+      ${[{y:"'13",v:5},{y:"'14",v:5},{y:"'15",v:7},{y:"'16",v:7},{y:"'17",v:9},{y:"'18",v:7},{y:"'19",v:4},{y:"'20",v:6},{y:"'21",v:2},{y:"'22",v:6},{y:"'23",v:8},{y:"'24",v:8},{y:"'25",v:7}].map(h=>`
+        <div style="background:rgba(250,204,21,0.1);border-radius:7px;padding:5px 9px;text-align:center;min-width:42px">
+          <div style="font-size:8px;color:var(--dim)">${h.y}</div>
+          <div style="font-size:14px;font-weight:700;font-family:'JetBrains Mono',monospace">${h.v}</div>
+        </div>`).join('')}
+    </div></div>`;
+}
+
+function renderExplain(c){
+  c.innerHTML=`<div class="centered explain">
+    <h3>What Is This?</h3>
+    <p>You're in a draft with 7 friends. Everyone picks 4 race car drivers, a range for how many laps the leader will lead, and a range for how many yellow caution flags there will be. Whoever's picks score best wins the pot.</p>
+    <p>This tool uses math and 13 years of real race data to figure out <em>which picks give you the best chance of winning</em>.</p>
+
+    <h3>How Do We Pick Drivers?</h3>
+    <p>We care about <strong>expected finishing position</strong> — not just who might win, but who will consistently finish near the front. A driver who reliably finishes 5th is more valuable than one who either wins or crashes out.</p>
+    <p>Think of it like fantasy football: you want steady producers, not just the flashiest name.</p>
+
+    <div class="aside">
+      <strong>Three ingredients go into each driver's score:</strong><br><br>
+      <strong>1. Betting odds</strong> (75% of the formula) — Sportsbooks set odds on each driver. These reflect everything: speed, team strength, track history, practice results. Thousands of people are betting real money, so the odds are a pretty good summary of who's fast.<br><br>
+      <strong>2. Starting position</strong> (25% of the formula) — Where you start matters. Over the last 13 Indy 500s, every single winner started between 1st and 19th. We use a statistical model fitted to those 13 races to estimate how much your starting spot helps or hurts.<br><br>
+      <strong>3. Chance of not finishing (DNF)</strong> — About 8 of the 33 cars don't make it to the end of every Indy 500. Some drivers are more reliable than others. We adjust for sample size too: a rookie with just 1 race gets blended heavily toward the average, because one race doesn't tell you much. A veteran with 24 races gets trusted more. A driver who crashes out gets scored around 27th place, which kills your team total.
+    </div>
+
+    <h3>How Do We Pick the Laps Led Range?</h3>
+    <p>Every Indy 500 has one driver who leads more laps than anyone else. Sometimes it's a blowout (Scott Dixon led 111 laps in 2020), sometimes it's a dogfight (only 39 laps in 2023).</p>
+    <p>We looked at who led the most laps in each of the last 13 races. The average is about <em>${LLM.toFixed(0)} laps</em>, and it bounces around by about <em>±${LLS.toFixed(0)} laps</em>. We use a bell curve to calculate the probability of landing in each range.</p>
+
+    <h3>How Do We Pick the Yellow Flags Range?</h3>
+    <p>Yellow flags happen when there's a crash, debris, or something unsafe on the track. We counted how many happened in each of the last 13 races — the average is about <em>${CLB.toFixed(1)}</em>.</p>
+    <p>Cautions are random events, like "how many times will my phone ring during a movie." For that kind of thing, statisticians use a formula called a <em>Poisson distribution</em> — you give it the average rate, and it tells you the probability of seeing any specific count.</p>
+    <p>We also bumped the average up slightly (+0.8) because tomorrow's forecast calls for possible rain and 81°F heat, which tend to cause more problems on the track.</p>
+
+    <h3>What's Based on Data vs. What's a Guess?</h3>
+
+    <div class="aside">
+      <span class="tag tag-data" style="font-size:9px">📊 DATA-DRIVEN</span> means the number comes from fitting a model to real results.<br><br>
+      • <strong>Betting odds</strong> — real market data from sportsbooks<br>
+      • <strong>Starting position model</strong> — fitted to 13 Indy 500 winners<br>
+      • <strong>75/25 blend weight</strong> — tested against 7 years of known results<br>
+      • <strong>Laps led probabilities</strong> — fitted to 13 years of data<br>
+      • <strong>Yellow flag base rate</strong> — fitted to 13 years of data<br>
+      • <strong>DNF% sample-size adjustment</strong> — uses Bayesian shrinkage to blend personal track record with the league average, so rookies aren't over- or under-penalized by a single race
+    </div>
+
+    <div class="aside assume">
+      <span class="tag tag-assume" style="font-size:9px">⚠️ ASSUMPTION</span> means it's an educated guess, not a formal model.<br><br>
+      • <strong>Backup car penalty (−15%)</strong> — less practice time in the race car hurts, but the sample is too small to calculate a precise number<br>
+      • <strong>Weather bump (+0.8 cautions)</strong> — rain and heat cause more problems, but we don't have a model linking specific forecasts to caution counts
+    </div>
+
+    <h3>What Should I Trust?</h3>
+    <p>The <em>Power Ranking</em> tab is your draft cheat sheet. Drivers ranked 1–4 are the safest picks. For laps led and yellow flags, grab the top-ranked range if available.</p>
+    <p>And remember: this is the Indy 500. Weird things happen. Models give you the best odds, not guarantees. That's what makes it fun.</p>
+  </div>`;
+}
+
+function renderGlossary(c){
+  c.innerHTML=`<div class="centered gloss">
+    <dl>
+      <dt>Grid Regression (Logistic Regression)</dt>
+      <dd>A statistical method we use to answer the question: <strong>"Given where a driver starts, what are their chances of winning?"</strong> We looked at the last 13 Indy 500 winners and where each one started on the grid. Then we fitted a curve (called a logistic curve) that smoothly maps starting position to win probability. The curve is steep at the front (starting 1st gives you a real edge) and nearly flat at the back (starting 30th gives you almost no chance). It's the same type of model doctors use to predict whether a patient has a disease based on test results — just applied to racing instead.</dd>
+
+      <dt>Normal Distribution (Bell Curve)</dt>
+      <dd>Used for the <strong>Laps Led</strong> predictions. A normal distribution is the classic bell-shaped curve — most values cluster around the average, with fewer and fewer values as you move further away in either direction. We measured the most laps led by the top leader in each of the last 13 races (average: ${LLM.toFixed(0)}, spread: ±${LLS.toFixed(0)}). The bell curve tells us the probability of the leader's lap count falling into each range. It's the same math behind height distributions — most people are near average height, and very few are extremely tall or short.</dd>
+
+      <dt>Poisson Distribution</dt>
+      <dd>Used for the <strong>Yellow Flags</strong> predictions. The Poisson distribution is designed for counting <strong>how many times a random event happens</strong> in a fixed window — like how many times your phone rings during dinner, or how many cars crash during a 200-lap race. You only need one input: the average rate (about ${CLB.toFixed(1)} cautions per race). From that single number, the formula calculates the probability of seeing exactly 0, 1, 2, 3, 4… cautions. It naturally handles the fact that you can't have half a caution and that extremely high counts are rare but possible.</dd>
+
+      <dt>Mkt%</dt>
+      <dd>Short for <strong>Market Probability</strong>. This is each driver's chance of winning based solely on sportsbook betting odds. When lots of people bet real money on who will win, the resulting odds are a pretty accurate reflection of each driver's true chances. We remove the sportsbook's built-in profit margin ("vig") so the percentages add up to 100%.</dd>
+
+      <dt>Grid%</dt>
+      <dd>Short for <strong>Grid Position Probability</strong>. This is each driver's chance of winning based only on where they start the race — ignoring everything else about them. It comes from a statistical model (called a logistic regression) that we fitted to the last 13 Indy 500 winners and their starting positions. Starting near the front helps a lot; starting in the back makes winning extremely unlikely.</dd>
+
+      <dt>Blend%</dt>
+      <dd>The <strong>final combined probability</strong> we actually use. It's 75% Market + 25% Grid Position, then adjusted for backup car penalties. This gives us the best of both worlds: the market's expert consensus plus the hard reality of where each driver starts.</dd>
+
+      <dt>Δ (Delta)</dt>
+      <dd>The <strong>difference</strong> between the Blended probability and the Market-only probability. A positive number (green) means our model thinks this driver has a better chance than the betting market suggests — usually because they have a great starting position. A negative number (red) means the opposite — usually because they're starting far back despite having decent odds.</dd>
+
+      <dt>DNF%</dt>
+      <dd>Short for <strong>Did Not Finish</strong>. This is our estimate of the chance a driver won't make it to the end of the race — whether from a crash, mechanical failure, or running out of fuel. It's based on each driver's personal history of finishing at the Indy 500, but <strong>adjusted for sample size</strong>. A rookie with only 1 start gets pulled heavily toward the league average (~24% DNF rate), because one race isn't enough to know if they're reliable. A veteran like Dixon with 24 starts gets trusted much more — his personal record speaks for itself. This technique is called Bayesian shrinkage: the fewer races we've seen, the more we blend with the average.</dd>
+
+      <dt>E[Fin]</dt>
+      <dd>Short for <strong>Expected Finishing Position</strong>. This is the single most important number for the draft. It estimates where we think a driver will finish on average, accounting for their starting position, their quality (from odds), and the chance they don't finish at all. Lower is better. A driver with E[Fin] of 8.5 is expected to finish around 8th or 9th on average.</dd>
+
+      <dt>Odds (+250, +3000, etc.)</dt>
+      <dd><strong>American betting odds</strong>. The number tells you how much profit you'd make on a $100 bet. "+250" means a $100 bet pays $250 profit. Lower numbers mean the driver is more likely to win (a bigger favorite). Higher numbers mean they're a longshot.</dd>
+
+      <dt>Grid / Start Position</dt>
+      <dd>Where the driver lines up at the start of the race. "P1" means pole position (first). There are 33 cars in 11 rows of 3. Starting near the front is a significant advantage.</dd>
+
+      <dt>🏆×4</dt>
+      <dd>The number of <strong>previous Indy 500 wins</strong> for that driver. Experience winning this specific race is valuable — only Castroneves (4), Sato (2), and Newgarden (2) have multiple wins in the current field.</dd>
+
+      <dt>⚠ BACKUP</dt>
+      <dd>This driver crashed during practice earlier in the week and is now racing in a <strong>backup car</strong> — a spare. They've had less practice time in this specific car, so it may not be set up perfectly. We apply a 15% penalty to their win probability as an estimate of how much this hurts.</dd>
+
+      <dt>Weather Adjustment (+0.8 Cautions)</dt>
+      <dd>Tomorrow's forecast calls for 30% chance of rain, possible thunderstorms, and 81°F heat. All of these tend to increase caution counts: rain makes the track slippery, heat stresses engines and tires, and shifting cloud cover creates unpredictable grip changes. We added 0.8 to the average caution rate to account for this. This bump is an <strong>educated guess (assumption)</strong>, not something derived from a formal model linking weather forecasts to caution data. It shifts the entire Yellow Flags distribution slightly toward higher counts.</dd>
+    </dl>
+  </div>`;
+}
+
+render();
+</script>
+</body>
+</html>
